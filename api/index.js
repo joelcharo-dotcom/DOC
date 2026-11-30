@@ -54,6 +54,13 @@ function auth(req, res, next) {
   try { jwt.verify(token, JWT_SECRET); next(); } catch { return res.status(401).json({ error: 'Token invalido' }); }
 }
 
+function parseFecha(f) {
+  if (!f) return new Date();
+  const s = String(f);
+  if (s.indexOf('T') !== -1) return new Date(s);
+  return new Date(s + 'T00:00:00.000Z');
+}
+
 function clienteSearchFilter(list, search) {
   const s = (search || '').toString().trim().toLowerCase();
   if (!s) return list;
@@ -186,8 +193,7 @@ app.get('/api/agenda', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     let data = [];
-    if (prisma.agenda) data = await prisma.agenda.findMany({ include: { paciente: true, cliente: true }, orderBy: { fecha: 'desc' } }).catch(()=> prisma.agenda.findMany({ orderBy: { fecha: 'desc' } }));
-    else if (prisma.cita) data = await prisma.cita.findMany({ include: { paciente: true, cliente: true }, orderBy: { fecha: 'desc' } }).catch(()=> prisma.cita.findMany({ orderBy: { fecha: 'desc' } }));
+    if (prisma.cita) data = await prisma.cita.findMany({ orderBy: { fecha: 'desc' } }).catch(()=> []);
     res.json(data);
   } catch { res.json([]); }
 });
@@ -195,11 +201,62 @@ app.get('/api/citas', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     let data = [];
-    if (prisma.cita) data = await prisma.cita.findMany({ include: { paciente: true, cliente: true }, orderBy: { fecha: 'desc' } }).catch(()=> prisma.cita.findMany({ orderBy: { fecha: 'desc' } }));
-    else if (prisma.agenda) data = await prisma.agenda.findMany({ include: { paciente: true, cliente: true }, orderBy: { fecha: 'desc' } }).catch(()=> prisma.agenda.findMany({ orderBy: { fecha: 'desc' } }));
+    if (prisma.cita) data = await prisma.cita.findMany({ orderBy: { fecha: 'desc' } }).catch(()=> []);
     res.json(data);
   } catch { res.json([]); }
 });
+
+// ===== CITAS PUBLICAS (agenda del Dr. y agendamiento de pacientes) - sin login =====
+app.get('/api/citas-publicas', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!prisma.cita) return res.json([]);
+    const fecha = (req.query.fecha || '').toString();
+    let where = {};
+    if (fecha) {
+      const start = parseFecha(fecha);
+      const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+      where = { fecha: { gte: start, lt: end } };
+    }
+    const citas = await prisma.cita.findMany({ where: where, orderBy: { hora: 'asc' } });
+    res.json(citas);
+  } catch (e) {
+    res.json([]);
+  }
+});
+
+app.post('/api/citas-publicas', async (req, res) => {
+  try {
+    if (!prisma.cita) return res.status(500).json({ error: 'Citas no disponible' });
+    const b = req.body || {};
+    if (!b.fecha || !b.hora || !b.nombre || !b.celular) return res.status(400).json({ error: 'Nombre, celular, fecha y hora son obligatorios' });
+    const cita = await prisma.cita.create({
+      data: {
+        fecha: parseFecha(b.fecha),
+        hora: String(b.hora),
+        nombre: String(b.nombre),
+        cedula: b.cedula ? String(b.cedula) : null,
+        celular: String(b.celular),
+        motivo: b.motivo ? String(b.motivo) : null,
+        estado: b.estado ? String(b.estado) : 'ocupada'
+      }
+    });
+    res.status(201).json(cita);
+  } catch (e) {
+    res.status(500).json({ error: 'Error al guardar cita: ' + e.message });
+  }
+});
+
+app.delete('/api/citas-publicas/:id', async (req, res) => {
+  try {
+    if (!prisma.cita) return res.status(500).json({ error: 'Citas no disponible' });
+    await prisma.cita.delete({ where: { id: parseInt(req.params.id) } });
+    res.json({ message: 'Cita eliminada correctamente' });
+  } catch (e) {
+    res.status(500).json({ error: 'Error al eliminar cita: ' + e.message });
+  }
+});
+
 app.get('/api/historias', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -320,5 +377,5 @@ app.get('/api/facturas', auth, async (req, res) => {
   } catch { res.json([]); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V10-CLIENTES-COUNT', auth: 'admin/fundamufa2026' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V11-CITAS', auth: 'admin/fundamufa2026' }));
 module.exports = app;

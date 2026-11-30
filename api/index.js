@@ -129,10 +129,9 @@ app.post('/api/pacientes', auth, async (req, res) => {
     const cedulaFinal = b.cedula || b.documento || '';
     const telefonoFinal = b.telefono || '';
     const direccionFinal = b.direccion || '';
-    const emailFinal = b.email || b.correo || '';
     let created;
     if (prisma.cliente) {
-      created = await prisma.cliente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal), email: String(emailFinal) } });
+      created = await prisma.cliente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal) } });
     } else if (prisma.paciente) {
       created = await prisma.paciente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal) } });
     }
@@ -149,10 +148,9 @@ app.post('/api/clientes', auth, async (req, res) => {
     const cedulaFinal = b.cedula || b.documento || '';
     const telefonoFinal = b.telefono || '';
     const direccionFinal = b.direccion || '';
-    const emailFinal = b.email || b.correo || '';
     let created;
     if (prisma.cliente) {
-      created = await prisma.cliente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal), email: String(emailFinal) } });
+      created = await prisma.cliente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal) } });
     } else if (prisma.paciente) {
       created = await prisma.paciente.create({ data: { nombre: String(nombreFinal), cedula: String(cedulaFinal), telefono: String(telefonoFinal), direccion: String(direccionFinal) } });
     }
@@ -522,5 +520,5 @@ app.delete('/api/notas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V14-SEGURIDAD' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V15-FIX-CLIENTE' }));
 module.exports = app;

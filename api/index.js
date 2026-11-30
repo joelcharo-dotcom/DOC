@@ -368,14 +368,98 @@ app.delete('/api/formulas/:id', auth, async (req, res) => {
   }
 });
 
+// ===== FACTURAS (lista, detalle, guardar, editar, eliminar) =====
+function prepararItemsFactura(items) {
+  const arr = Array.isArray(items) ? items : [];
+  const validos = arr.filter(function (it) { return it && it.descripcion && String(it.descripcion).trim(); });
+  return validos.map(function (it) {
+    const cantidad = parseInt(it.cantidad) || 1;
+    const precioUnitario = parseFloat(it.precioUnitario) || 0;
+    return { cantidad: cantidad, descripcion: String(it.descripcion), precioUnitario: precioUnitario, total: cantidad * precioUnitario };
+  });
+}
+
 app.get('/api/facturas', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     let data = [];
-    if (prisma.factura) data = await prisma.factura.findMany({ include: { cliente: true }, orderBy: { createdAt: 'desc' } }).catch(()=> prisma.factura.findMany({ orderBy: { createdAt: 'desc' } }));
+    if (prisma.factura) data = await prisma.factura.findMany({ include: { cliente: true, items: true }, orderBy: { createdAt: 'desc' } }).catch(()=> prisma.factura.findMany({ orderBy: { createdAt: 'desc' } }));
     res.json(data);
   } catch { res.json([]); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V11-CITAS', auth: 'admin/fundamufa2026' }));
+app.get('/api/facturas/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = parseInt(req.params.id);
+    const factura = await prisma.factura.findUnique({ where: { id: id }, include: { cliente: true, items: true } });
+    if (!factura) return res.status(404).json({ error: 'Factura no encontrada' });
+    res.json(factura);
+  } catch (e) { res.status(500).json({ error: 'Error al obtener factura: ' + e.message }); }
+});
+
+app.post('/api/facturas', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const clienteId = parseInt(b.clienteId);
+    const prepared = prepararItemsFactura(b.items);
+    if (!clienteId || prepared.length === 0) return res.status(400).json({ error: 'Cliente e items son requeridos' });
+    const total = prepared.reduce(function (s, i) { return s + i.total; }, 0);
+    const last = await prisma.factura.findFirst({ orderBy: { numero: 'desc' } }).catch(function () { return null; });
+    const numero = (last && last.numero ? last.numero : 0) + 1;
+    const factura = await prisma.factura.create({
+      data: {
+        numero: numero,
+        clienteId: clienteId,
+        fecha: b.fecha ? parseFecha(b.fecha) : new Date(),
+        vencimiento: b.vencimiento ? parseFecha(b.vencimiento) : null,
+        total: total,
+        saldo: total,
+        items: { create: prepared }
+      },
+      include: { cliente: true, items: true }
+    });
+    res.status(201).json(factura);
+  } catch (e) {
+    res.status(500).json({ error: 'Error al crear factura: ' + e.message });
+  }
+});
+
+app.put('/api/facturas/:id', auth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const b = req.body || {};
+    const prepared = prepararItemsFactura(b.items);
+    const total = prepared.reduce(function (s, i) { return s + i.total; }, 0);
+    await prisma.facturaItem.deleteMany({ where: { facturaId: id } });
+    const factura = await prisma.factura.update({
+      where: { id: id },
+      data: {
+        clienteId: b.clienteId ? parseInt(b.clienteId) : undefined,
+        fecha: b.fecha ? parseFecha(b.fecha) : undefined,
+        vencimiento: b.vencimiento ? parseFecha(b.vencimiento) : null,
+        total: total,
+        saldo: total,
+        items: { create: prepared }
+      },
+      include: { cliente: true, items: true }
+    });
+    res.json(factura);
+  } catch (e) {
+    res.status(500).json({ error: 'Error al actualizar factura: ' + e.message });
+  }
+});
+
+app.delete('/api/facturas/:id', auth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await prisma.facturaItem.deleteMany({ where: { facturaId: id } });
+    await prisma.factura.delete({ where: { id: id } });
+    res.json({ message: 'Factura eliminada correctamente' });
+  } catch (e) {
+    res.status(500).json({ error: 'Error al eliminar factura: ' + e.message });
+  }
+});
+
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V12-FACTURAS', auth: 'admin/fundamufa2026' }));
 module.exports = app;

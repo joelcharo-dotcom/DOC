@@ -461,5 +461,65 @@ app.delete('/api/facturas/:id', auth, async (req, res) => {
   }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V12-FACTURAS', auth: 'admin/fundamufa2026' }));
+// ===== NOTAS (lista con filtro y busqueda, guardar, editar, cerrar/abrir, eliminar) =====
+app.get('/api/notas', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!prisma.nota) return res.json([]);
+    const estado = (req.query.estado || '').toString().trim();
+    let where = {};
+    if (estado) where.estado = estado;
+    let notas = await prisma.nota.findMany({ where: where, orderBy: { createdAt: 'desc' } });
+    const search = (req.query.search || '').toString().trim().toLowerCase();
+    if (search) notas = notas.filter(function (n) { return (n.contenido || '').toLowerCase().indexOf(search) !== -1; });
+    res.json(notas);
+  } catch (e) { res.json([]); }
+});
+
+app.get('/api/notas/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const nota = await prisma.nota.findUnique({ where: { id: parseInt(req.params.id) } });
+    if (!nota) return res.status(404).json({ error: 'Nota no encontrada' });
+    res.json(nota);
+  } catch (e) { res.status(500).json({ error: 'Error al obtener nota: ' + e.message }); }
+});
+
+app.post('/api/notas', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (!b.contenido || !String(b.contenido).trim()) return res.status(400).json({ error: 'El contenido es obligatorio' });
+    const nota = await prisma.nota.create({
+      data: {
+        fecha: b.fecha ? new Date(b.fecha) : new Date(),
+        hora: b.hora ? String(b.hora) : '',
+        contenido: String(b.contenido),
+        estado: b.estado ? String(b.estado) : 'abierta'
+      }
+    });
+    res.status(201).json(nota);
+  } catch (e) { res.status(500).json({ error: 'Error al crear nota: ' + e.message }); }
+});
+
+app.put('/api/notas/:id', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const data = {};
+    if (b.fecha !== undefined) data.fecha = new Date(b.fecha);
+    if (b.hora !== undefined) data.hora = String(b.hora);
+    if (b.contenido !== undefined) data.contenido = String(b.contenido);
+    if (b.estado !== undefined) data.estado = String(b.estado);
+    const nota = await prisma.nota.update({ where: { id: parseInt(req.params.id) }, data: data });
+    res.json(nota);
+  } catch (e) { res.status(500).json({ error: 'Error al actualizar nota: ' + e.message }); }
+});
+
+app.delete('/api/notas/:id', auth, async (req, res) => {
+  try {
+    await prisma.nota.delete({ where: { id: parseInt(req.params.id) } });
+    res.json({ message: 'Nota eliminada correctamente' });
+  } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
+});
+
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V13-NOTAS', auth: 'admin/fundamufa2026' }));
 module.exports = app;

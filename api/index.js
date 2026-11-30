@@ -54,32 +54,64 @@ function auth(req, res, next) {
   try { jwt.verify(token, JWT_SECRET); next(); } catch { return res.status(401).json({ error: 'Token invalido' }); }
 }
 
-async function dealloc() {
-  // no-op: con pgbouncer=true Prisma no usa prepared statements, no hace falta DEALLOCATE
-  return;
+function clienteSearchFilter(list, search) {
+  const s = (search || '').toString().trim().toLowerCase();
+  if (!s) return list;
+  return list.filter(function (c) {
+    const nom = (c && c.nombre ? c.nombre : '').toLowerCase();
+    const ced = (c && c.cedula ? c.cedula : '').toLowerCase();
+    return nom.indexOf(s) !== -1 || ced.indexOf(s) !== -1;
+  });
 }
 
-async function safeFind(modelNames, orderBy, include) {
-  for (const name of modelNames) {
-    try {
-      if (prisma[name]) {
-        const data = await prisma[name].findMany({ orderBy, include }).catch(async () => await prisma[name].findMany({ orderBy }));
-        return data;
-      }
-    } catch (e) {}
+async function getClientesConContadores(search) {
+  let clientes = [];
+  if (prisma.cliente) {
+    clientes = await prisma.cliente.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { historias: true, formulas: true } } }
+    }).catch(async () => await prisma.cliente.findMany({ orderBy: { createdAt: 'desc' } }));
+  } else if (prisma.paciente) {
+    clientes = await prisma.paciente.findMany({ orderBy: { createdAt: 'desc' } }).catch(() => []);
   }
-  return [];
+  return clienteSearchFilter(clientes, search);
 }
 
 app.get('/api/pacientes', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const data = await safeFind(['cliente','Cliente','paciente','Paciente'], { createdAt: 'desc' });
-  res.json(data);
+  try {
+    const data = await getClientesConContadores(req.query.search);
+    res.json(data);
+  } catch (e) { res.json([]); }
 });
 app.get('/api/clientes', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const data = await safeFind(['cliente','Cliente','paciente','Paciente'], { createdAt: 'desc' });
-  res.json(data);
+  try {
+    const data = await getClientesConContadores(req.query.search);
+    res.json(data);
+  } catch (e) { res.json([]); }
+});
+
+app.get('/api/clientes/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = parseInt(req.params.id);
+    const cliente = await prisma.cliente.findUnique({
+      where: { id: id },
+      include: { _count: { select: { historias: true, formulas: true } } }
+    });
+    if (!cliente) return res.status(404).json({ error: 'Cliente no encontrado' });
+    res.json(cliente);
+  } catch (e) { res.status(500).json({ error: 'Error al obtener cliente: ' + e.message }); }
+});
+app.get('/api/pacientes/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = parseInt(req.params.id);
+    const cliente = await prisma.cliente.findUnique({ where: { id: id } });
+    if (!cliente) return res.status(404).json({ error: 'Cliente no encontrado' });
+    res.json(cliente);
+  } catch (e) { res.status(500).json({ error: 'Error al obtener cliente: ' + e.message }); }
 });
 
 app.post('/api/pacientes', auth, async (req, res) => {
@@ -126,10 +158,28 @@ app.put('/api/pacientes/:id', auth, async (req, res) => {
   try {
     const data = req.body || {};
     let updated;
-    if (prisma.cliente) updated = await prisma.cliente.update({ where: { id: req.params.id }, data });
-    else if (prisma.paciente) updated = await prisma.paciente.update({ where: { id: req.params.id }, data });
+    if (prisma.cliente) updated = await prisma.cliente.update({ where: { id: parseInt(req.params.id) }, data });
+    else if (prisma.paciente) updated = await prisma.paciente.update({ where: { id: parseInt(req.params.id) }, data });
     res.json(updated);
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/clientes/:id', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const data = {};
+    if (b.nombre !== undefined) data.nombre = String(b.nombre);
+    if (b.cedula !== undefined) data.cedula = String(b.cedula);
+    if (b.telefono !== undefined) data.telefono = String(b.telefono);
+    if (b.direccion !== undefined) data.direccion = String(b.direccion);
+    const updated = await prisma.cliente.update({ where: { id: parseInt(req.params.id) }, data });
+    res.json(updated);
+  } catch (e) { res.status(500).json({ error: 'Error al actualizar cliente: ' + e.message }); }
+});
+app.delete('/api/clientes/:id', auth, async (req, res) => {
+  try {
+    await prisma.cliente.delete({ where: { id: parseInt(req.params.id) } });
+    res.json({ message: 'Cliente eliminado correctamente' });
+  } catch (e) { res.status(500).json({ error: 'Error al eliminar cliente: ' + e.message }); }
 });
 
 app.get('/api/agenda', auth, async (req, res) => {
@@ -159,7 +209,7 @@ app.get('/api/historias', auth, async (req, res) => {
   } catch { res.json([]); }
 });
 
-// ===== FORMULAS (reparado: lista con nombre + medicamentos, y guardar/editar/eliminar) =====
+// ===== FORMULAS (lista con nombre + medicamentos, y guardar/editar/eliminar) =====
 app.get('/api/formulas', auth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -270,5 +320,5 @@ app.get('/api/facturas', auth, async (req, res) => {
   } catch { res.json([]); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V9-DB-POOL-FIX', auth: 'admin/fundamufa2026' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V10-CLIENTES-COUNT', auth: 'admin/fundamufa2026' }));
 module.exports = app;

@@ -20,8 +20,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 function handleLogin(usuario, password) {
-  if (usuario === 'admin' && password === 'fundamufa2026') return { usuario: { id: 'admin', usuario: 'admin', nombre: 'Administrador' } };
-  if (usuario === 'jorge' && password === 'jorge123') return { usuario: { id: 'jorge', usuario: 'jorge', nombre: 'Jorge' } };
+  const ADMIN_USER = process.env.ADMIN_USER || 'admin';
+  const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'fundamufa2026';
+  if (usuario === ADMIN_USER && password === ADMIN_PASS) return { usuario: { id: 'admin', usuario: ADMIN_USER, nombre: 'Administrador' } };
   return null;
 }
 
@@ -45,7 +46,7 @@ app.get('/api/auth/me', (req, res) => {
   try { const d = jwt.verify(token, JWT_SECRET); return res.json({ usuario: d.usuario }); } catch { return res.status(401).json({ error: 'Token invalido' }); }
 });
 app.get('/api/auth/users', (req, res) => {
-  res.json([{ id: 'admin', usuario: 'admin', nombre: 'Administrador' }, { id: 'jorge', usuario: 'jorge', nombre: 'Jorge' }]);
+  res.json([{ id: 'admin', usuario: 'admin', nombre: 'Administrador' }]);
 });
 
 function auth(req, res, next) {
@@ -521,5 +522,5 @@ app.delete('/api/notas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V13-NOTAS', auth: 'admin/fundamufa2026' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V14-SEGURIDAD' }));
 module.exports = app;

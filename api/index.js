@@ -2,6 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const { PrismaClient } = require('@prisma/client');
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage() });
 
 function buildDbUrl() {
   let u = process.env.DATABASE_URL || '';
@@ -122,7 +124,7 @@ app.get('/api/pacientes/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al obtener cliente: ' + e.message }); }
 });
 
-app.post('/api/pacientes', auth, async (req, res) => {
+app.post('/api/pacientes', upload.single('foto'), auth, async (req, res) => {
   try {
     const b = req.body || {};
     const nombreFinal = b.nombre || b.nombreCompleto || b.nombre_completo || 'Sin nombre';
@@ -141,7 +143,7 @@ app.post('/api/pacientes', auth, async (req, res) => {
   }
 });
 
-app.post('/api/clientes', auth, async (req, res) => {
+app.post('/api/clientes', upload.single('foto'), auth, async (req, res) => {
   try {
     const b = req.body || {};
     const nombreFinal = b.nombre || b.nombreCompleto || b.nombre_completo || 'Sin nombre';
@@ -160,16 +162,19 @@ app.post('/api/clientes', auth, async (req, res) => {
   }
 });
 
-app.put('/api/pacientes/:id', auth, async (req, res) => {
+app.put('/api/pacientes/:id', upload.single('foto'), auth, async (req, res) => {
   try {
-    const data = req.body || {};
-    let updated;
-    if (prisma.cliente) updated = await prisma.cliente.update({ where: { id: parseInt(req.params.id) }, data });
-    else if (prisma.paciente) updated = await prisma.paciente.update({ where: { id: parseInt(req.params.id) }, data });
+    const b = req.body || {};
+    const data = {};
+    if (b.nombre !== undefined) data.nombre = String(b.nombre);
+    if (b.cedula !== undefined) data.cedula = String(b.cedula);
+    if (b.telefono !== undefined) data.telefono = String(b.telefono);
+    if (b.direccion !== undefined) data.direccion = String(b.direccion);
+    const updated = await prisma.cliente.update({ where: { id: parseInt(req.params.id) }, data });
     res.json(updated);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.put('/api/clientes/:id', auth, async (req, res) => {
+app.put('/api/clientes/:id', upload.single('foto'), auth, async (req, res) => {
   try {
     const b = req.body || {};
     const data = {};
@@ -520,5 +525,5 @@ app.delete('/api/notas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V15-FIX-CLIENTE' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V16-FORM-FIX' }));
 module.exports = app;

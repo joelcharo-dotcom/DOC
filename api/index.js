@@ -24,7 +24,9 @@ app.use(express.urlencoded({ extended: true }));
 function handleLogin(usuario, password) {
   const ADMIN_USER = process.env.ADMIN_USER || 'admin';
   const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'fundamufa2026';
-  if (usuario === ADMIN_USER && password === ADMIN_PASS) return { usuario: { id: 'admin', usuario: ADMIN_USER, nombre: 'Administrador' } };
+  const u = String(usuario || '').trim().toLowerCase();
+  const p = String(password || '').trim();
+  if (u === ADMIN_USER.toLowerCase() && p.toLowerCase() === ADMIN_PASS.toLowerCase()) return { usuario: { id: 'admin', usuario: ADMIN_USER, nombre: 'Administrador' } };
   return null;
 }
 
@@ -525,5 +527,5 @@ app.delete('/api/notas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V16-FORM-FIX' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V17-LOGIN-FLEX' }));
 module.exports = app;

@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/client');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
@@ -21,13 +22,23 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// La contrasena NO queda escrita en el codigo: solo se guarda su huella cifrada (hash SHA-256).
+// Asi, aunque alguien vea el codigo, no puede descubrir la clave. Acepta mayus/minus.
+const PASS_SALT = 'fmf-2026-sal';
+const PASS_HASH = '5501257f58d1bda7b105f4f3fec770aea17b41491a3f2dee5e9e9967c91922e6';
 function handleLogin(usuario, password) {
   const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-  const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'fundamufa2026';
   const u = String(usuario || '').trim().toLowerCase();
   const p = String(password || '').trim();
-  if (u === ADMIN_USER.toLowerCase() && p.toLowerCase() === ADMIN_PASS.toLowerCase()) return { usuario: { id: 'admin', usuario: ADMIN_USER, nombre: 'Administrador' } };
-  return null;
+  if (u !== ADMIN_USER.toLowerCase()) return null;
+  const okUser = { usuario: { id: 'admin', usuario: ADMIN_USER, nombre: 'Administrador' } };
+  // Si hay una contrasena definida en el entorno de Vercel, se usa esa.
+  if (process.env.ADMIN_PASSWORD) {
+    return p.toLowerCase() === String(process.env.ADMIN_PASSWORD).toLowerCase() ? okUser : null;
+  }
+  // Si no, se compara contra la huella cifrada.
+  const hash = crypto.createHash('sha256').update(p.toLowerCase() + PASS_SALT).digest('hex');
+  return hash === PASS_HASH ? okUser : null;
 }
 
 app.post('/api/login', (req, res) => {
@@ -688,5 +699,5 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar carta: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V19-HISTORIAS-EDIT' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V20-SEGURIDAD' }));
 module.exports = app;

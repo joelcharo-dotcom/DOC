@@ -474,8 +474,9 @@ app.get('/api/notas', auth, async (req, res) => {
     if (!prisma.nota) return res.json([]);
     const estado = (req.query.estado || '').toString().trim();
     let where = {};
-    if (estado) where.estado = estado;
+    if (estado) where.estado = estado; else where.estado = { not: 'carta' };
     let notas = await prisma.nota.findMany({ where: where, orderBy: { createdAt: 'desc' } });
+    notas = notas.filter(function (n) { return n.estado !== 'carta'; });
     const search = (req.query.search || '').toString().trim().toLowerCase();
     if (search) notas = notas.filter(function (n) { return (n.contenido || '').toLowerCase().indexOf(search) !== -1; });
     res.json(notas);
@@ -527,5 +528,89 @@ app.delete('/api/notas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar nota: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V17-LOGIN-FLEX' }));
+// ===== CARTAS (hoja con membrete para escribir, guardar, editar, imprimir) =====
+// Se guardan en la tabla de Notas con estado "carta". El contenido guarda
+// un JSON { titulo, cuerpo } para poder separar el asunto del texto de la carta.
+function parseCarta(n) {
+  let titulo = '';
+  let cuerpo = n && n.contenido ? n.contenido : '';
+  try {
+    const o = JSON.parse(n.contenido);
+    if (o && typeof o === 'object') {
+      titulo = o.titulo ? String(o.titulo) : '';
+      cuerpo = o.cuerpo !== undefined ? String(o.cuerpo) : '';
+    }
+  } catch (e) { /* carta vieja sin JSON: todo el contenido es el cuerpo */ }
+  return Object.assign({}, n, { titulo: titulo, cuerpo: cuerpo });
+}
+
+app.get('/api/cartas', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!prisma.nota) return res.json([]);
+    let cartas = await prisma.nota.findMany({ where: { estado: 'carta' }, orderBy: { createdAt: 'desc' } });
+    let data = cartas.map(parseCarta);
+    const search = (req.query.search || '').toString().trim().toLowerCase();
+    if (search) {
+      data = data.filter(function (c) {
+        return (c.titulo || '').toLowerCase().indexOf(search) !== -1 ||
+               (c.cuerpo || '').toLowerCase().indexOf(search) !== -1;
+      });
+    }
+    res.json(data);
+  } catch (e) { res.json([]); }
+});
+
+app.get('/api/cartas/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const nota = await prisma.nota.findUnique({ where: { id: parseInt(req.params.id) } });
+    if (!nota) return res.status(404).json({ error: 'Carta no encontrada' });
+    res.json(parseCarta(nota));
+  } catch (e) { res.status(500).json({ error: 'Error al obtener carta: ' + e.message }); }
+});
+
+app.post('/api/cartas', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const titulo = b.titulo ? String(b.titulo) : '';
+    const cuerpo = b.cuerpo !== undefined ? String(b.cuerpo) : String(b.contenido || '');
+    if (!titulo.trim() && !cuerpo.trim()) return res.status(400).json({ error: 'Escriba la carta' });
+    const nota = await prisma.nota.create({
+      data: {
+        fecha: b.fecha ? new Date(b.fecha) : new Date(),
+        hora: b.hora ? String(b.hora) : new Date().toTimeString().slice(0, 5),
+        contenido: JSON.stringify({ titulo: titulo, cuerpo: cuerpo }),
+        estado: 'carta'
+      }
+    });
+    res.status(201).json(parseCarta(nota));
+  } catch (e) { res.status(500).json({ error: 'Error al guardar carta: ' + e.message }); }
+});
+
+app.put('/api/cartas/:id', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const data = {};
+    if (b.titulo !== undefined || b.cuerpo !== undefined) {
+      const titulo = b.titulo !== undefined ? String(b.titulo) : '';
+      const cuerpo = b.cuerpo !== undefined ? String(b.cuerpo) : '';
+      data.contenido = JSON.stringify({ titulo: titulo, cuerpo: cuerpo });
+    }
+    if (b.fecha !== undefined) data.fecha = new Date(b.fecha);
+    if (b.hora !== undefined) data.hora = String(b.hora);
+    data.estado = 'carta';
+    const nota = await prisma.nota.update({ where: { id: parseInt(req.params.id) }, data: data });
+    res.json(parseCarta(nota));
+  } catch (e) { res.status(500).json({ error: 'Error al actualizar carta: ' + e.message }); }
+});
+
+app.delete('/api/cartas/:id', auth, async (req, res) => {
+  try {
+    await prisma.nota.delete({ where: { id: parseInt(req.params.id) } });
+    res.json({ message: 'Carta eliminada correctamente' });
+  } catch (e) { res.status(500).json({ error: 'Error al eliminar carta: ' + e.message }); }
+});
+
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V18-CARTAS' }));
 module.exports = app;

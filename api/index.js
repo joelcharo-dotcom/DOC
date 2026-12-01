@@ -268,8 +268,84 @@ app.get('/api/historias', auth, async (req, res) => {
   try {
     let data = [];
     if (prisma.historia) data = await prisma.historia.findMany({ include: { cliente: true }, orderBy: { createdAt: 'desc' } }).catch(()=> prisma.historia.findMany({ orderBy: { createdAt: 'desc' } }));
+    const search = (req.query.search || '').toString().trim().toLowerCase();
+    if (search) {
+      data = data.filter(function (h) {
+        const nom = (h.cliente && h.cliente.nombre ? h.cliente.nombre : '').toLowerCase();
+        const ced = (h.cliente && h.cliente.cedula ? h.cliente.cedula : '').toLowerCase();
+        return nom.indexOf(search) !== -1 || ced.indexOf(search) !== -1;
+      });
+    }
     res.json(data);
   } catch { res.json([]); }
+});
+
+app.get('/api/historias/:id', auth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = parseInt(req.params.id);
+    const historia = await prisma.historia.findUnique({ where: { id: id }, include: { cliente: true, examenes: true } });
+    if (!historia) return res.status(404).json({ error: 'Historia no encontrada' });
+    res.json(historia);
+  } catch (e) { res.status(500).json({ error: 'Error al obtener historia: ' + e.message }); }
+});
+
+app.post('/api/historias', auth, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const clienteId = parseInt(b.clienteId);
+    if (!clienteId || !b.observaciones || !String(b.observaciones).trim()) return res.status(400).json({ error: 'Paciente y observaciones son requeridos' });
+    const examenes = Array.isArray(b.examenes) ? b.examenes : [];
+    const historia = await prisma.historia.create({
+      data: {
+        clienteId: clienteId,
+        fecha: b.fecha ? new Date(b.fecha) : new Date(),
+        observaciones: String(b.observaciones),
+        valor: (b.valor !== undefined && b.valor !== null && b.valor !== '') ? parseFloat(b.valor) : 0,
+        tipoPago: b.tipoPago ? String(b.tipoPago) : 'pago',
+        referido: (b.referido !== undefined && b.referido !== null && String(b.referido).trim() !== '') ? String(b.referido) : null,
+        examenes: {
+          create: examenes.filter(function (e) { return e && e.imagen; }).map(function (e) {
+            return { nombre: e.nombre ? String(e.nombre) : 'Examen', imagen: String(e.imagen) };
+          })
+        }
+      },
+      include: { cliente: true, examenes: true }
+    });
+    res.status(201).json(historia);
+  } catch (e) { res.status(500).json({ error: 'Error al crear historia: ' + e.message }); }
+});
+
+app.put('/api/historias/:id', auth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const b = req.body || {};
+    const examenes = Array.isArray(b.examenes) ? b.examenes : [];
+    await prisma.examen.deleteMany({ where: { historiaId: id } });
+    const data = {};
+    if (b.clienteId !== undefined) data.clienteId = parseInt(b.clienteId);
+    if (b.observaciones !== undefined) data.observaciones = String(b.observaciones);
+    if (b.valor !== undefined) data.valor = (b.valor !== null && b.valor !== '') ? parseFloat(b.valor) : 0;
+    if (b.tipoPago !== undefined) data.tipoPago = b.tipoPago ? String(b.tipoPago) : 'pago';
+    if (b.referido !== undefined) data.referido = (b.referido !== null && String(b.referido).trim() !== '') ? String(b.referido) : null;
+    if (b.fecha !== undefined) data.fecha = new Date(b.fecha);
+    data.examenes = {
+      create: examenes.filter(function (e) { return e && e.imagen; }).map(function (e) {
+        return { nombre: e.nombre ? String(e.nombre) : 'Examen', imagen: String(e.imagen) };
+      })
+    };
+    const historia = await prisma.historia.update({ where: { id: id }, data: data, include: { cliente: true, examenes: true } });
+    res.json(historia);
+  } catch (e) { res.status(500).json({ error: 'Error al actualizar historia: ' + e.message }); }
+});
+
+app.delete('/api/historias/:id', auth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await prisma.examen.deleteMany({ where: { historiaId: id } });
+    await prisma.historia.delete({ where: { id: id } });
+    res.json({ message: 'Historia eliminada correctamente' });
+  } catch (e) { res.status(500).json({ error: 'Error al eliminar historia: ' + e.message }); }
 });
 
 // ===== FORMULAS (lista con nombre + medicamentos, y guardar/editar/eliminar) =====
@@ -612,5 +688,5 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar carta: ' + e.message }); }
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V18-CARTAS' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V19-HISTORIAS-EDIT' }));
 module.exports = app;

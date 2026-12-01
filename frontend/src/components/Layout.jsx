@@ -12,7 +12,7 @@ import {
   Stethoscope,
   Settings,
   Receipt,
-  Wallet,
+  Mail,
   Calendar,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -36,7 +36,7 @@ export default function Layout({ children }) {
     { path: '/formulas', icon: ClipboardList, label: 'Fórmulas' },
     { path: '/citas', icon: Calendar, label: 'Citas' },
     { path: '/facturas', icon: Receipt, label: 'Facturas' },
-    { path: '/contabilidad', icon: Wallet, label: 'Contabilidad' },
+    { path: '/cartas', icon: Mail, label: 'Cartas' },
     { path: '/notas', icon: StickyNote, label: 'Notas' },
   ];
 

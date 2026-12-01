@@ -482,6 +482,52 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
           </div>
         );
 
+      case 'carta':
+        return (
+          <div className="print-content font-serif" style={{ fontSize: '13px', maxWidth: '800px', margin: '0 auto' }}>
+            {/* Encabezado / membrete */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', borderBottom: '2px solid #8B4513', paddingBottom: '10px', marginBottom: '20px' }}>
+              <div style={{ width: '100px', marginRight: '15px' }}>
+                <img src="/logoo.png" alt="FUNDAMUFA" style={{ width: '90px', height: 'auto' }} />
+              </div>
+              <div style={{ flex: 1, textAlign: 'center' }}>
+                <h1 style={{ fontSize: '16px', fontWeight: 'bold', color: '#8B0000', margin: '0 0 3px 0' }}>
+                  FUNDACIÓN HUÉSPED MUJER Y FAMILIA
+                </h1>
+                <p style={{ fontSize: '13px', fontWeight: 'bold', margin: '2px 0' }}>JORGE CHARRASQUIEL RODRÍGUEZ</p>
+                <p style={{ fontSize: '11px', margin: '2px 0' }}>NIT 900.351.001-8</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Carrera 50 N.52-89 Avenida Palace — Edificio Nutibara Express</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Oficina 722 - Séptimo Piso — Medellín, Colombia</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Celulares: 313 666 7479 — 320 633 2233</p>
+              </div>
+            </div>
+
+            {/* Fecha */}
+            <p style={{ textAlign: 'right', fontSize: '12px', margin: '0 0 20px 0' }}>
+              Medellín, {formatDate(data.fecha)}
+            </p>
+
+            {/* Título / Asunto */}
+            {data.titulo && data.titulo.trim() && (
+              <h2 style={{ textAlign: 'center', fontSize: '15px', fontWeight: 'bold', margin: '0 0 20px 0' }}>
+                {data.titulo}
+              </h2>
+            )}
+
+            {/* Cuerpo de la carta */}
+            <div style={{ whiteSpace: 'pre-wrap', fontSize: '13px', lineHeight: '1.8', minHeight: '300px', textAlign: 'justify' }}>
+              {data.cuerpo}
+            </div>
+
+            {/* Firma */}
+            <div style={{ marginTop: '60px', textAlign: 'center' }}>
+              <div style={{ borderTop: '1px solid #333', width: '260px', margin: '0 auto' }}></div>
+              <p style={{ fontSize: '12px', marginTop: '5px', fontWeight: 'bold' }}>JORGE CHARRASQUIEL RODRÍGUEZ</p>
+              <p style={{ fontSize: '10px', margin: '2px 0' }}>Representante Legal — FUNDAMUFA</p>
+            </div>
+          </div>
+        );
+
       default:
         return null;
     }
@@ -493,6 +539,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
       case 'historia': return 'Historia Clínica';
       case 'factura': return 'Factura';
       case 'nota': return 'Nota';
+      case 'carta': return 'Carta';
       default: return 'Documento';
     }
   };
@@ -503,6 +550,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
       case 'historia': return 'from-green-500 to-green-600';
       case 'factura': return 'from-emerald-500 to-emerald-600';
       case 'nota': return 'from-orange-500 to-orange-600';
+      case 'carta': return 'from-blue-500 to-blue-600';
       default: return 'from-blue-500 to-blue-600';
     }
   };

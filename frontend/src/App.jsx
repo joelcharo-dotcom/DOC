@@ -15,7 +15,8 @@ import Formulas from './pages/Formulas';
 import FormulaForm from './pages/FormulaForm';
 import Notas from './pages/Notas';
 import NotaForm from './pages/NotaForm';
-import Contabilidad from './pages/Contabilidad';
+import Cartas from './pages/Cartas';
+import CartaForm from './pages/CartaForm';
 import Facturas from './pages/Facturas';
 import FacturaForm from './pages/FacturaForm';
 import FormulaExterna from './pages/FormulaExterna';
@@ -57,8 +58,12 @@ function App() {
           <Route path="/notas/nueva" element={<ProtectedRoute><Layout><NotaForm /></Layout></ProtectedRoute>} />
           <Route path="/notas/:id/editar" element={<ProtectedRoute><Layout><NotaForm /></Layout></ProtectedRoute>} />
 
-          {/* Contabilidad */}
-          <Route path="/contabilidad" element={<ProtectedRoute><Layout><Contabilidad /></Layout></ProtectedRoute>} />
+          {/* Cartas */}
+          <Route path="/cartas" element={<ProtectedRoute><Layout><Cartas /></Layout></ProtectedRoute>} />
+          <Route path="/cartas/nueva" element={<ProtectedRoute><Layout><CartaForm /></Layout></ProtectedRoute>} />
+          <Route path="/cartas/:id/editar" element={<ProtectedRoute><Layout><CartaForm /></Layout></ProtectedRoute>} />
+          {/* Contabilidad (reemplazada por Cartas) redirige a Cartas */}
+          <Route path="/contabilidad" element={<Navigate to="/cartas" replace />} />
 
           {/* Facturas */}
           <Route path="/facturas" element={<ProtectedRoute><Layout><Facturas /></Layout></ProtectedRoute>} />

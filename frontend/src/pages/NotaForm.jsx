@@ -3,13 +3,23 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { StickyNote, Save, ArrowLeft, Calendar, Clock } from 'lucide-react';
 
+// Fecha local (Colombia) en formato YYYY-MM-DD, sin que se corra de dia por la zona horaria
+function fechaLocalHoy() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function fechaLocalDe(valor) {
+  const d = new Date(valor);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function NotaForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
   const [formData, setFormData] = useState({
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: fechaLocalHoy(),
     hora: new Date().toTimeString().slice(0, 5),
     contenido: '',
     estado: 'abierta'
@@ -27,7 +37,7 @@ export default function NotaForm() {
     try {
       const res = await api.get(`/notas/${id}`);
       setFormData({
-        fecha: new Date(res.data.fecha).toISOString().split('T')[0],
+        fecha: fechaLocalDe(res.data.fecha),
         hora: res.data.hora,
         contenido: res.data.contenido,
         estado: res.data.estado
@@ -44,7 +54,7 @@ export default function NotaForm() {
 
     try {
       const data = {
-        fecha: new Date(formData.fecha).toISOString(),
+        fecha: new Date(formData.fecha + 'T12:00:00').toISOString(),
         hora: formData.hora,
         contenido: formData.contenido,
         estado: formData.estado

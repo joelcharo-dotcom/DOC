@@ -701,18 +701,3 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V20-SEGURIDAD' }));
 module.exports = app;
-
-app.get('/api/factura-diag', function (req, res) {
-  try {
-    const muestra = prepararItemsFactura([{ cantidad: '2', descripcion: 'PRUEBA', precioUnitario: '60000' }]);
-    res.json({ build: 'DIAG-20261203', muestra: muestra });
-  } catch (e) { res.json({ error: e.message }); }
-});
-
-app.get('/api/factura-diag2', async function (req, res) {
-  try {
-    const f = await prisma.factura.findFirst({ orderBy: { createdAt: 'desc' }, include: { items: true } });
-    const items = (f && f.items ? f.items : []).map(function (i) { return { cantidad: i.cantidad, precio: i.precioUnitario, total: i.total }; });
-    res.json({ build: 'DIAG2', numero: f ? f.numero : null, facturaTotal: f ? f.total : null, items: items });
-  } catch (e) { res.json({ error: e.message }); }
-});

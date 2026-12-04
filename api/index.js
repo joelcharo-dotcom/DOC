@@ -701,3 +701,10 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V20-SEGURIDAD' }));
 module.exports = app;
+
+app.get('/api/factura-diag', function (req, res) {
+  try {
+    const muestra = prepararItemsFactura([{ cantidad: '2', descripcion: 'PRUEBA', precioUnitario: '60000' }]);
+    res.json({ build: 'DIAG-20261203', muestra: muestra });
+  } catch (e) { res.json({ error: e.message }); }
+});

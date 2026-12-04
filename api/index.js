@@ -708,3 +708,11 @@ app.get('/api/factura-diag', function (req, res) {
     res.json({ build: 'DIAG-20261203', muestra: muestra });
   } catch (e) { res.json({ error: e.message }); }
 });
+
+app.get('/api/factura-diag2', async function (req, res) {
+  try {
+    const f = await prisma.factura.findFirst({ orderBy: { createdAt: 'desc' }, include: { items: true } });
+    const items = (f && f.items ? f.items : []).map(function (i) { return { cantidad: i.cantidad, precio: i.precioUnitario, total: i.total }; });
+    res.json({ build: 'DIAG2', numero: f ? f.numero : null, facturaTotal: f ? f.total : null, items: items });
+  } catch (e) { res.json({ error: e.message }); }
+});

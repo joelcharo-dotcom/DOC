@@ -341,10 +341,17 @@ export default function FacturaForm() {
               <div key={index} className="grid grid-cols-12 gap-2 mb-3 items-center">
                 <div className="col-span-3 sm:col-span-1">
                   <input
-                    type="number"
-                    min="1"
+                    type="text"
+                    inputMode="numeric"
                     value={item.cantidad}
-                    onChange={(e) => updateItem(index, 'cantidad', e.target.value)}
+                    onChange={(e) => {
+                      const soloNumeros = e.target.value.replace(/[^0-9]/g, '');
+                      updateItem(index, 'cantidad', soloNumeros);
+                    }}
+                    onBlur={(e) => {
+                      const n = parseInt(e.target.value, 10);
+                      if (!n || n < 1) updateItem(index, 'cantidad', '1');
+                    }}
                     className="input-field text-center"
                     placeholder="Cant."
                   />

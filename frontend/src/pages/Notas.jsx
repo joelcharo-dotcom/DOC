@@ -74,6 +74,11 @@ export default function Notas() {
 
   return (
     <div className="space-y-6">
+      <style>{`
+        .nota-contenido ul { list-style: disc; margin: 0 0 0 1.5rem; }
+        .nota-contenido ol { list-style: decimal; margin: 0 0 0 1.5rem; }
+      `}</style>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -191,11 +196,12 @@ export default function Notas() {
                       {nota.estado}
                     </span>
                   </div>
-                  <p className={`whitespace-pre-wrap ${
-                    nota.estado === 'cerrada' ? 'text-gray-500 line-through' : 'text-gray-700'
-                  }`}>
-                    {nota.contenido}
-                  </p>
+                  <div
+                    className={`nota-contenido whitespace-pre-wrap ${
+                      nota.estado === 'cerrada' ? 'text-gray-500 line-through' : 'text-gray-700'
+                    }`}
+                    dangerouslySetInnerHTML={{ __html: nota.contenido }}
+                  />
                 </div>
                 
                 <div className="flex items-center gap-2 md:flex-col">

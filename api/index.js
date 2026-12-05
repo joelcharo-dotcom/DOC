@@ -701,27 +701,3 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V20-SEGURIDAD' }));
 module.exports = app;
-
-app.get('/api/factura-diag3', async function (req, res) {
-  try {
-    const cli = await prisma.cliente.findFirst();
-    if (!cli) return res.json({ error: 'no cliente' });
-    const prepared = prepararItemsFactura([{ cantidad: '2', descripcion: 'DIAG3', precioUnitario: '60000' }]);
-    const total = prepared.reduce(function (s, i) { return s + i.total; }, 0);
-    const f = await prisma.factura.create({
-      data: { numero: 999999, clienteId: cli.id, fecha: new Date(), total: total, saldo: total, items: { create: prepared } },
-      include: { items: true }
-    });
-    const stored = (f.items || []).map(function (i) { return { cantidad: i.cantidad, precio: i.precioUnitario, total: i.total }; });
-    await prisma.facturaItem.deleteMany({ where: { facturaId: f.id } });
-    await prisma.factura.delete({ where: { id: f.id } });
-    res.json({ prepared: prepared, stored: stored });
-  } catch (e) { res.json({ error: e.message }); }
-});
-
-app.get('/api/factura-diag4', async function (req, res) {
-  try {
-    const cols = await prisma.$queryRawUnsafe("SELECT column_name, column_default, data_type FROM information_schema.columns WHERE table_name ILIKE 'facturaitem' ORDER BY ordinal_position");
-    res.json({ cols: cols });
-  } catch (e) { res.json({ error: e.message }); }
-});

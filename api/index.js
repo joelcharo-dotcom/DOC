@@ -718,3 +718,10 @@ app.get('/api/factura-diag3', async function (req, res) {
     res.json({ prepared: prepared, stored: stored });
   } catch (e) { res.json({ error: e.message }); }
 });
+
+app.get('/api/factura-diag4', async function (req, res) {
+  try {
+    const cols = await prisma.$queryRawUnsafe("SELECT column_name, column_default, data_type FROM information_schema.columns WHERE table_name ILIKE 'facturaitem' ORDER BY ordinal_position");
+    res.json({ cols: cols });
+  } catch (e) { res.json({ error: e.message }); }
+});

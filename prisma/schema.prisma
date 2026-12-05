@@ -84,7 +84,7 @@ model Formula {
 model FormulaItem {
   id Int @id @default(autoincrement())
   nombre String
-  cantidad Int
+  cantidad Float
   unidad String @default("FRASCOS")
   formulaId Int
   formula Formula @relation(fields: [formulaId], references: [id], onDelete: Cascade)
@@ -116,7 +116,7 @@ model Factura {
 
 model FacturaItem {
   id Int @id @default(autoincrement())
-  cantidad Int
+  cantidad Float
   descripcion String
   precioUnitario Float
   total Float

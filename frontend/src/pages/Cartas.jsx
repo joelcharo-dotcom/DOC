@@ -51,8 +51,7 @@ export default function Cartas() {
   };
 
   const resumen = (texto) => {
-    const t = (texto || '').trim();
-    if (t.length <= 160) return t;
+const t = (texto || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();    if (t.length <= 160) return t;
     return t.slice(0, 160) + '…';
   };
 

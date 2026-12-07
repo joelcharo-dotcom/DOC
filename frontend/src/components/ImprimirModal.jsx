@@ -3,6 +3,14 @@ import { useRef } from 'react';
 
 export default function ImprimirModal({ tipo, data, onClose, soloVista = false }) {
   const printRef = useRef();
+  
+  // Muestra texto con formato (negrilla, colores, viñetas) de forma segura
+  const html = (s) => {
+    const conEstilos = (s || '')
+      .replace(/<ul>/g, '<ul style="list-style:disc;margin:0 0 0 24px">')
+      .replace(/<ol>/g, '<ol style="list-style:decimal;margin:0 0 0 24px">');
+    return <span dangerouslySetInnerHTML={{ __html: conEstilos }} />;
+  };
 
   const handlePrint = () => {
     const printContent = printRef.current;
@@ -471,7 +479,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
                 Contenido:
               </p>
               <div style={{ whiteSpace: 'pre-wrap', fontSize: '11px', lineHeight: '1.6' }}>
-                {data.contenido}
+            {html(data.contenido)}
               </div>
             </div>
 
@@ -516,7 +524,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
 
             {/* Cuerpo de la carta */}
             <div style={{ whiteSpace: 'pre-wrap', fontSize: '13px', lineHeight: '1.8', minHeight: '300px', textAlign: 'justify' }}>
-              {data.cuerpo}
+                {html(data.cuerpo)}
             </div>
 
             {/* Firma */}

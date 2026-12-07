@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
-import { Mail, Save, ArrowLeft, Calendar } from 'lucide-react';
+import { Mail, Save, ArrowLeft, Calendar, Bold, List, ListOrdered } from 'lucide-react';
 
 // Membrete (encabezado) de la Fundación que aparece arriba de la carta
 function Membrete() {
@@ -37,6 +37,7 @@ export default function CartaForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
+  const editorRef = useRef(null);
 
   const [formData, setFormData] = useState({
     fecha: new Date().toISOString().split('T')[0],
@@ -58,20 +59,43 @@ export default function CartaForm() {
         titulo: res.data.titulo || '',
         cuerpo: res.data.cuerpo || ''
       });
+      if (editorRef.current) {
+        editorRef.current.innerHTML = res.data.cuerpo || '';
+      }
     } catch (error) {
       setError('Error al cargar la carta');
+    }
+  };
+
+  // Aplica negrilla, color o listas al texto seleccionado
+  const aplicarFormato = (comando, valor) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+    document.execCommand(comando, false, valor);
+    setFormData((prev) => ({ ...prev, cuerpo: editorRef.current.innerHTML }));
+  };
+
+  const onEditorInput = () => {
+    if (editorRef.current) {
+      setFormData((prev) => ({ ...prev, cuerpo: editorRef.current.innerHTML }));
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const textoPlano = editorRef.current ? editorRef.current.innerText.trim() : '';
+    if (!textoPlano) {
+      setError('Escriba el texto de la carta');
+      return;
+    }
     setLoading(true);
     try {
       const data = {
         fecha: new Date(formData.fecha).toISOString(),
         titulo: formData.titulo,
-        cuerpo: formData.cuerpo
+        cuerpo: editorRef.current ? editorRef.current.innerHTML : formData.cuerpo
       };
       if (isEdit) {
         await api.put(`/cartas/${id}`, data);
@@ -95,8 +119,27 @@ export default function CartaForm() {
     }
   };
 
+  const colores = [
+    { nombre: 'Negro', valor: '#111827' },
+    { nombre: 'Rojo', valor: '#dc2626' },
+    { nombre: 'Azul', valor: '#2563eb' },
+    { nombre: 'Verde', valor: '#16a34a' }
+  ];
+
+  const btnBarra = 'p-2 rounded-lg hover:bg-gray-200 text-gray-700 transition-colors';
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
+      <style>{`
+        .carta-editor:empty:before {
+          content: attr(data-placeholder);
+          color: #9ca3af;
+        }
+        .carta-editor ul { list-style: disc; margin: 0 0 0 1.5rem; }
+        .carta-editor ol { list-style: decimal; margin: 0 0 0 1.5rem; }
+        .carta-editor:focus { outline: none; }
+      `}</style>
+
       {/* Header */}
       <div className="flex items-center gap-4">
         <button
@@ -144,14 +187,64 @@ export default function CartaForm() {
               style={{ fontFamily: 'serif', fontSize: '15px' }}
             />
 
-            {/* Cuerpo de la carta */}
-            <textarea
-              value={formData.cuerpo}
-              onChange={(e) => setFormData({ ...formData, cuerpo: e.target.value })}
-              placeholder="Escriba aquí el texto de su carta..."
-              className="w-full border border-gray-200 rounded-lg p-4 focus:border-blue-500 focus:ring-0 outline-none resize-y"
-              style={{ fontFamily: 'serif', fontSize: '14px', lineHeight: '1.7', minHeight: '320px' }}
-              required
+            {/* Barra de herramientas */}
+            <div className="flex flex-wrap items-center gap-2 mb-2 p-2 bg-gray-50 border border-gray-200 rounded-lg">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => aplicarFormato('bold')}
+                className={btnBarra + ' font-bold'}
+                title="Negrilla"
+              >
+                <Bold size={18} />
+              </button>
+
+              <span className="w-px h-6 bg-gray-300"></span>
+
+              <span className="text-xs text-gray-500">Color:</span>
+              {colores.map((c) => (
+                <button
+                  key={c.valor}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => aplicarFormato('foreColor', c.valor)}
+                  className="w-6 h-6 rounded-full border-2 border-white shadow ring-1 ring-gray-300"
+                  style={{ backgroundColor: c.valor }}
+                  title={c.nombre}
+                />
+              ))}
+
+              <span className="w-px h-6 bg-gray-300"></span>
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => aplicarFormato('insertUnorderedList')}
+                className={btnBarra}
+                title="Lista con puntos"
+              >
+                <List size={18} />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => aplicarFormato('insertOrderedList')}
+                className={btnBarra}
+                title="Lista con números"
+              >
+                <ListOrdered size={18} />
+              </button>
+            </div>
+
+            {/* Cuerpo de la carta (con formato) */}
+            <div
+              ref={editorRef}
+              contentEditable
+              suppressContentEditableWarning={true}
+              onInput={onEditorInput}
+              data-placeholder="Escriba aquí el texto de su carta..."
+              className="carta-editor w-full border border-gray-200 rounded-lg p-4 overflow-auto"
+              style={{ fontFamily: 'serif', fontSize: '14px', lineHeight: '1.7', minHeight: '320px', whiteSpace: 'pre-wrap' }}
             />
           </div>
         </div>

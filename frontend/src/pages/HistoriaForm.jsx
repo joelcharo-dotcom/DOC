@@ -104,6 +104,31 @@ export default function HistoriaForm() {
     setExamenes(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Abre el documento en una pestaña nueva. Convierte el dato guardado a archivo real
+  // porque el navegador bloquea abrir directamente los enlaces "data:".
+  const verDocumento = (dataUrl, nombre) => {
+    try {
+      const arr = String(dataUrl).split(',');
+      const mime = (arr[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8 = new Uint8Array(n);
+      while (n--) u8[n] = bstr.charCodeAt(n);
+      const blob = new Blob([u8], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombre || 'documento';
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      window.open(dataUrl, '_blank');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!clienteSeleccionado) { setError('Seleccione un paciente'); return; }
@@ -203,7 +228,7 @@ export default function HistoriaForm() {
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '360px' }}>{ex.nombre || 'Documento'}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
-                    <a href={ex.imagen} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'none', padding: '6px 10px' }}>Ver</a>
+                    <button type="button" onClick={() => verDocumento(ex.imagen, ex.nombre)} style={{ color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 10px' }}>Ver</button>
                     <button type="button" onClick={() => quitarExamen(i)} style={{ color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 10px' }}>Quitar</button>
                   </div>
                 </div>

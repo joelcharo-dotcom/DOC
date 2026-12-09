@@ -60,6 +60,31 @@ export default function Historias() {
     }
   };
 
+  // Abre el documento adjunto en una pestaña nueva. Convierte el dato guardado a archivo real
+  // porque el navegador bloquea abrir directamente los enlaces "data:".
+  const verDocumento = (dataUrl, nombre) => {
+    try {
+      const arr = String(dataUrl).split(',');
+      const mime = (arr[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8 = new Uint8Array(n);
+      while (n--) u8[n] = bstr.charCodeAt(n);
+      const blob = new Blob([u8], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombre || 'documento';
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      window.open(dataUrl, '_blank');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -134,17 +159,16 @@ export default function Historias() {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {historia.examenes.map((ex, i) => (
-                          <a
+                          <button
                             key={ex.id || i}
-                            href={ex.imagen}
-                            target="_blank"
-                            rel="noreferrer"
+                            type="button"
+                            onClick={() => verDocumento(ex.imagen, ex.nombre)}
                             className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs hover:bg-blue-100 transition-colors"
                             title="Abrir documento"
                           >
                             {ex.imagen && ex.imagen.startsWith('data:image') ? '🖼️' : '📄'}
                             <span className="max-w-[160px] truncate">{ex.nombre || 'Documento'}</span>
-                          </a>
+                          </button>
                         ))}
                       </div>
                     </div>

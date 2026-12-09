@@ -127,9 +127,26 @@ export default function Historias() {
                     </div>
                   )}
                   {historia.examenes && historia.examenes.length > 0 && (
-                    <div className="mt-2 flex items-center gap-1 text-blue-600 text-sm">
-                      <Image size={14} />
-                      {historia.examenes.length} examen(es) adjunto(s)
+                    <div className="mt-2">
+                      <div className="flex items-center gap-1 text-blue-600 text-sm mb-1">
+                        <Image size={14} />
+                        {historia.examenes.length} documento(s) adjunto(s)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {historia.examenes.map((ex, i) => (
+                          <a
+                            key={ex.id || i}
+                            href={ex.imagen}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs hover:bg-blue-100 transition-colors"
+                            title="Abrir documento"
+                          >
+                            {ex.imagen && ex.imagen.startsWith('data:image') ? '🖼️' : '📄'}
+                            <span className="max-w-[160px] truncate">{ex.nombre || 'Documento'}</span>
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

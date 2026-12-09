@@ -51,15 +51,57 @@ export default function HistoriaForm() {
     } catch (e) { setError('Error al cargar historia'); }
   };
 
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files);
-    files.forEach(file => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setExamenes(prev => [...prev, { nombre: file.name, imagen: reader.result }]);
+  // Comprime las fotos grandes para que no fallen al guardar; los PDF u otros archivos se suben tal cual
+  const comprimirImagen = (file) => new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxLado = 1600;
+        let width = img.width;
+        let height = img.height;
+        if (width > maxLado || height > maxLado) {
+          if (width > height) { height = Math.round(height * maxLado / width); width = maxLado; }
+          else { width = Math.round(width * maxLado / height); height = maxLado; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
       };
-      reader.readAsDataURL(file);
-    });
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  const leerArchivo = (file) => new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+
+  const handleFileChange = async (e) => {
+    const files = Array.from(e.target.files);
+    for (const file of files) {
+      let dataUrl;
+      if (file.type.startsWith('image/')) {
+        dataUrl = await comprimirImagen(file);
+      } else {
+        if (file.size > 4 * 1024 * 1024) {
+          setError(`El archivo "${file.name}" es muy grande (máximo 4 MB para PDF). Intente con uno más liviano.`);
+          continue;
+        }
+        dataUrl = await leerArchivo(file);
+      }
+      setExamenes(prev => [...prev, { nombre: file.name, imagen: dataUrl }]);
+    }
+    e.target.value = '';
+  };
+
+  const quitarExamen = (index) => {
+    setExamenes(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
@@ -140,6 +182,34 @@ export default function HistoriaForm() {
         <div style={{ marginBottom: '20px' }}>
           <label>Observaciones *</label>
           <textarea value={formData.observaciones} onChange={(e) => setFormData({...formData, observaciones: e.target.value })} rows={6} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ccc' }} required />
+        </div>
+        <div style={{ marginBottom: '20px' }}>
+          <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold' }}>Documentos adjuntos (exámenes, resultados, fotos, PDF)</label>
+          <label style={{ display: 'inline-block', background: '#2563eb', color: 'white', padding: '10px 16px', borderRadius: '8px', cursor: 'pointer' }}>
+            📎 Subir documento
+            <input type="file" multiple accept="image/*,application/pdf" onChange={handleFileChange} style={{ display: 'none' }} />
+          </label>
+          <small style={{ display: 'block', color: '#6b7280', marginTop: '6px' }}>Puede subir fotos o PDF desde el computador o el celular. Las fotos se comprimen solas.</small>
+          {examenes.length > 0 && (
+            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {examenes.map((ex, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f3f4f6', padding: '10px', borderRadius: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                    {ex.imagen && ex.imagen.startsWith('data:image') ? (
+                      <img src={ex.imagen} alt={ex.nombre} style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '6px' }} />
+                    ) : (
+                      <span style={{ fontSize: '28px' }}>📄</span>
+                    )}
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '360px' }}>{ex.nombre || 'Documento'}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                    <a href={ex.imagen} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'none', padding: '6px 10px' }}>Ver</a>
+                    <button type="button" onClick={() => quitarExamen(i)} style={{ color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 10px' }}>Quitar</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button type="button" onClick={() => navigate('/historias')} style={{ flex: 1, padding: '12px' }}>Cancelar</button>

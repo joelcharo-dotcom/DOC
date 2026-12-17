@@ -65,7 +65,7 @@ export default function CitasPublica(){
             <input type="date" min={hoy} value={fechaSel} onChange={e=>setFechaSel(e.target.value)} className="w-full border-2 border-emerald-200 rounded-xl p-3 font-bold"/>
             <label className="block text-xs font-bold uppercase mt-6 mb-3">⏰ Elige la hora</label>
             <div className="grid grid-cols-3 gap-2.5">
-              {HORARIOS.map(h=>{const cita=getCita(h); const ocupada=cita?.estado==='ocupada'||cita?.estado==='bloqueada'; return(
+              {HORARIOS.map(h=>{const cita=getCita(h); const ocupada=!!cita && cita.estado!=='Cancelada' && cita.estado!=='NO VINO'; return(
                 <button key={h} disabled={ocupada} onClick={()=>!ocupada&&setSelectedHora(h)} className={`rounded-xl p-3 text-center font-black text-sm border-2 ${ocupada?'bg-gray-200 text-gray-500':''} ${!ocupada&&selectedHora===h?'bg-emerald-600 text-white':''} ${!ocupada&&selectedHora!==h?'bg-white border-emerald-300 text-emerald-800':''}`}>{h}<div className="text- font-normal mt-1">{ocupada?'Ocupada':selectedHora===h?'Seleccionada':'Libre'}</div></button>
               )})}
             </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import { Calendar, Plus, Edit, Trash2, Clock, Phone, User, X, Save } from 'lucide-react';
+import { Calendar, Plus, Edit, Trash2, Clock, Phone, User, X, Save, MessageSquare } from 'lucide-react';
 
 const HORARIOS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -49,6 +49,8 @@ export default function Citas() {
   const [filtro, setFiltro] = useState('proximas'); // proximas | hoy | todas
   const [modal, setModal] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [abiertos, setAbiertos] = useState({});
+  const [comentTexto, setComentTexto] = useState({});
 
   useEffect(() => { cargar(); }, []);
 
@@ -65,7 +67,7 @@ export default function Citas() {
   };
 
   const abrirNueva = () => setModal({
-    id: null, nombre: '', fecha: hoyStr(), hora: '08:00', motivo: '', estado: 'Pendiente', celular: ''
+    id: null, nombre: '', fecha: hoyStr(), hora: '08:00', motivo: '', estado: 'Pendiente', celular: '', comentario: ''
   });
 
   const abrirEditar = (c) => setModal({
@@ -75,7 +77,8 @@ export default function Citas() {
     hora: c.hora || '08:00',
     motivo: c.motivo || '',
     estado: c.estado || 'Pendiente',
-    celular: (c.celular && c.celular !== '-') ? c.celular : ''
+    celular: (c.celular && c.celular !== '-') ? c.celular : '',
+    comentario: c.cedula || ''
   });
 
   const guardar = async () => {
@@ -90,7 +93,7 @@ export default function Citas() {
         hora: modal.hora,
         nombre: modal.nombre.trim(),
         celular: modal.celular.trim() || '-',
-        cedula: '',
+        cedula: (modal.comentario || '').trim(),
         motivo: modal.motivo.trim(),
         estado: modal.estado
       });
@@ -110,6 +113,29 @@ export default function Citas() {
       await cargar();
     } catch (e) {
       alert('Error al eliminar la cita');
+    }
+  };
+
+  const toggleComentario = (c) => {
+    setAbiertos(prev => ({ ...prev, [c.id]: !prev[c.id] }));
+    setComentTexto(prev => ({ ...prev, [c.id]: prev[c.id] !== undefined ? prev[c.id] : (c.cedula || '') }));
+  };
+
+  const guardarComentario = async (c) => {
+    try {
+      await api.delete(`/citas-publicas/${c.id}`);
+      await api.post('/citas-publicas', {
+        fecha: diaDe(c.fecha),
+        hora: c.hora,
+        nombre: c.nombre,
+        celular: c.celular || '-',
+        cedula: (comentTexto[c.id] || '').trim(),
+        motivo: c.motivo || '',
+        estado: c.estado || 'Pendiente'
+      });
+      await cargar();
+    } catch (e) {
+      alert('Error al guardar el comentario');
     }
   };
 
@@ -190,6 +216,22 @@ export default function Citas() {
                             <Phone size={13} /> {c.celular}
                           </p>
                         )}
+                        <button onClick={() => toggleComentario(c)} className="mt-2 text-xs text-emerald-700 hover:text-emerald-900 flex items-center gap-1 font-medium">
+                          <MessageSquare size={14} />
+                          Comentario{c.cedula && c.cedula.trim() ? ' •' : ''}
+                        </button>
+                        {abiertos[c.id] && (
+                          <div className="mt-2">
+                            <textarea
+                              value={comentTexto[c.id] ?? (c.cedula || '')}
+                              onChange={e => setComentTexto(prev => ({ ...prev, [c.id]: e.target.value }))}
+                              rows={2}
+                              placeholder="Anote aqui el tratamiento o medicamento..."
+                              className="w-full border border-gray-200 rounded-lg p-2 text-sm"
+                            />
+                            <button onClick={() => guardarComentario(c)} className="mt-1 text-xs bg-emerald-600 text-white px-3 py-1 rounded-lg hover:bg-emerald-700">Guardar comentario</button>
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button onClick={() => abrirEditar(c)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
@@ -268,6 +310,11 @@ export default function Citas() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Celular</label>
                 <input value={modal.celular} onChange={e => setModal({ ...modal, celular: e.target.value })} className="input-field" placeholder="Opcional" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Comentario (tratamiento / medicamento)</label>
+                <textarea value={modal.comentario} onChange={e => setModal({ ...modal, comentario: e.target.value })} rows={3} className="input-field" placeholder="Ej: Tratamiento homeopatico: Nux vomica, Sulfuro, Chamomilla..." />
               </div>
             </div>
 

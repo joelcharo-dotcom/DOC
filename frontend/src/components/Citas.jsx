@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import api from '../services/api';
+import { Calendar, Plus, Edit, Trash2, Clock, Phone, User, X, Save } from 'lucide-react';
 
 const HORARIOS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -7,163 +9,274 @@ const HORARIOS = [
   "16:00", "16:30", "17:00", "17:30"
 ];
 
-const PIN_ADMIN = "736";
+const TIPOS = ["Consulta", "Control", "Charla", "Reclamar medicamento"];
+
+const ESTADOS = [
+  { v: "Pendiente", bg: "bg-yellow-100", tx: "text-yellow-800" },
+  { v: "Confirmada", bg: "bg-green-100", tx: "text-green-800" },
+  { v: "Atendida", bg: "bg-blue-100", tx: "text-blue-800" },
+  { v: "Cancelada", bg: "bg-red-100", tx: "text-red-700" },
+  { v: "NO VINO", bg: "bg-pink-100", tx: "text-pink-700" },
+  { v: "Volver a agendar", bg: "bg-purple-100", tx: "text-purple-700" },
+];
+
+function hoyStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Toma la parte de fecha (YYYY-MM-DD) tal como esta guardada, sin que se corra de dia
+function diaDe(iso) {
+  return String(iso || '').slice(0, 10);
+}
+
+function etiquetaDia(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const fecha = new Date(y, m - 1, d, 12, 0, 0);
+  const txt = fecha.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+
+function estiloEstado(estado) {
+  const e = ESTADOS.find(x => x.v === estado);
+  return e ? `${e.bg} ${e.tx}` : 'bg-gray-100 text-gray-600';
+}
 
 export default function Citas() {
-  const hoy = new Date().toISOString().split('T')[0];
-  const [fechaSel, setFechaSel] = useState(hoy);
   const [citas, setCitas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filtro, setFiltro] = useState('proximas'); // proximas | hoy | todas
   const [modal, setModal] = useState(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [showPin, setShowPin] = useState(false);
-  const [pin, setPin] = useState("");
-  const [form, setForm] = useState({ nombre: "", cedula: "", celular: "", motivo: "" });
+  const [guardando, setGuardando] = useState(false);
 
-  const cargarCitas = async () => {
+  useEffect(() => { cargar(); }, []);
+
+  const cargar = async () => {
     try {
-      const r = await fetch(`/api/citas-publicas?fecha=${fechaSel}`);
-      const data = await r.json();
-      if (Array.isArray(data)) setCitas(data);
-    } catch {}
+      setLoading(true);
+      const r = await api.get('/citas');
+      setCitas(Array.isArray(r.data) ? r.data : []);
+    } catch (e) {
+      console.error('Error al cargar citas:', e);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => {
-    cargarCitas();
-    const intervalo = setInterval(cargarCitas, 5000);
-    return () => clearInterval(intervalo);
-  }, [fechaSel]);
+  const abrirNueva = () => setModal({
+    id: null, nombre: '', fecha: hoyStr(), hora: '08:00', motivo: '', estado: 'Pendiente', celular: ''
+  });
 
-  const getCitaPorHora = (hora) => citas.find(c => c.hora === hora);
+  const abrirEditar = (c) => setModal({
+    id: c.id,
+    nombre: c.nombre || '',
+    fecha: diaDe(c.fecha) || hoyStr(),
+    hora: c.hora || '08:00',
+    motivo: c.motivo || '',
+    estado: c.estado || 'Pendiente',
+    celular: (c.celular && c.celular !== '-') ? c.celular : ''
+  });
 
-  const abrirModal = (hora) => {
-    const existente = getCitaPorHora(hora);
-    if (existente?.estado === 'bloqueada' && !isAdmin) return alert("⛔ Horario bloqueado por el Dr. Jorge");
-    if (existente?.estado === 'ocupada' && !isAdmin) return alert("❌ Ya está ocupada");
-    setForm({ nombre: existente?.nombre || "", cedula: existente?.cedula || "", celular: existente?.celular || "", motivo: existente?.motivo || "" });
-    setModal({ hora, existente });
-  };
-
-  const guardarCita = async () => {
-    if (!form.nombre || !form.celular) return alert("Nombre y celular obligatorios");
+  const guardar = async () => {
+    if (!modal.nombre.trim()) return alert('Escriba el nombre del paciente');
+    setGuardando(true);
     try {
-      if (modal.existente) {
-        await fetch(`/api/citas-publicas/${modal.existente.id}`, { method: 'DELETE' });
+      if (modal.id) {
+        await api.delete(`/citas-publicas/${modal.id}`);
       }
-      const res = await fetch('/api/citas-publicas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fecha: fechaSel,
-          hora: modal.hora,
-          nombre: form.nombre,
-          cedula: form.cedula,
-          celular: form.celular,
-          motivo: form.motivo,
-          estado: "ocupada"
-        })
+      await api.post('/citas-publicas', {
+        fecha: modal.fecha,
+        hora: modal.hora,
+        nombre: modal.nombre.trim(),
+        celular: modal.celular.trim() || '-',
+        cedula: '',
+        motivo: modal.motivo.trim(),
+        estado: modal.estado
       });
-      if (!res.ok) throw new Error((await res.json()).error);
-      await cargarCitas();
       setModal(null);
-    } catch(e) { alert(e.message); }
+      await cargar();
+    } catch (e) {
+      alert('Error al guardar: ' + (e.response?.data?.error || e.message));
+    } finally {
+      setGuardando(false);
+    }
   };
 
-  const bloquearHora = async () => {
-    if (!isAdmin) return;
+  const eliminar = async (id) => {
+    if (!window.confirm('Esta seguro de eliminar esta cita?')) return;
     try {
-      if (modal.existente) await fetch(`/api/citas-publicas/${modal.existente.id}`, { method: 'DELETE' });
-      await fetch('/api/citas-publicas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fecha: fechaSel,
-          hora: modal.hora,
-          nombre: "BLOQUEADO - ALMUERZO/CHARLA",
-          celular: "-",
-          estado: "bloqueada"
-        })
-      });
-      await cargarCitas();
-      setModal(null);
-    } catch(e) { alert(e.message); }
+      await api.delete(`/citas-publicas/${id}`);
+      await cargar();
+    } catch (e) {
+      alert('Error al eliminar la cita');
+    }
   };
 
-  const liberarHora = async () => {
-    if (!modal.existente) return;
-    try {
-      await fetch(`/api/citas-publicas/${modal.existente.id}`, { method: 'DELETE' });
-      await cargarCitas();
-      setModal(null);
-    } catch(e) { alert(e.message); }
-  };
+  // Filtrar y ordenar
+  const hoy = hoyStr();
+  let lista = [...citas];
+  if (filtro === 'hoy') lista = lista.filter(c => diaDe(c.fecha) === hoy);
+  else if (filtro === 'proximas') lista = lista.filter(c => diaDe(c.fecha) >= hoy);
+  lista.sort((a, b) => (diaDe(a.fecha) + (a.hora || '')).localeCompare(diaDe(b.fecha) + (b.hora || '')));
 
-  const verificarPin = () => {
-    if (pin.trim() === PIN_ADMIN) {
-      setIsAdmin(true);
-      setShowPin(false);
-      setPin("");
-    } else alert("❌ PIN incorrecto, es 736");
-  };
+  // Agrupar por dia
+  const grupos = [];
+  lista.forEach(c => {
+    const d = diaDe(c.fecha);
+    let g = grupos.find(x => x.dia === d);
+    if (!g) { g = { dia: d, citas: [] }; grupos.push(g); }
+    g.citas.push(c);
+  });
 
   return (
-    <div className="min-h-screen bg-gray-50 p-2">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden mt-2">
-        <div className="bg-gradient-to-r from-emerald-700 to-emerald-500 text-white p-5 text-center">
-          <h1 className="text-xl font-bold">DR. JORGE CHARRASQUIEL</h1>
-          <p className="text-sm">FUNDAMUFA - Agenda Tiempo Real PC + Celular</p>
-          <p className="text-[10px] opacity-70 mt-1">Actualiza cada 5 segundos</p>
-          {isAdmin && <span className="mt-2 inline-block bg-yellow-300 text-black text-xs font-bold px-3 py-1 rounded-full">MODO ADMIN</span>}
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+            <Calendar className="text-emerald-600" />
+            Citas
+          </h1>
+          <p className="text-gray-500">Agenda del Dr. Jorge - toda la lista</p>
         </div>
-        <div className="p-4 space-y-4">
-          <div className="flex justify-between items-center gap-2 bg-gray-50 p-3 rounded-xl">
-            <input type="date" value={fechaSel} onChange={e=>setFechaSel(e.target.value)} className="border-2 border-emerald-200 rounded-lg px-3 py-2 font-bold"/>
-            {!isAdmin? <button onClick={()=>setShowPin(true)} className="text-xs bg-gray-800 text-white px-5 py-3 rounded-full">🔒 Admin 736</button> : <button onClick={()=>setIsAdmin(false)} className="text-xs bg-red-600 text-white px-4 py-2 rounded-full">Salir</button>}
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            {HORARIOS.map(hora => {
-              const cita = getCitaPorHora(hora);
-              let estilo = "bg-white border-2 border-emerald-200 text-emerald-900";
-              let texto = "Libre";
-              let icono = "✅";
-              if (cita?.estado === 'ocupada') { estilo = "bg-blue-100 border-2 border-blue-400 text-blue-900"; texto = cita.nombre; icono = "👤"; }
-              if (cita?.estado === 'bloqueada') { estilo = "bg-gray-300 border-2 border-gray-500 text-gray-800"; texto = "BLOQUEADA"; icono = "⛔"; }
-              return (
-                <button key={hora} onClick={()=>abrirModal(hora)} className={`${estilo} rounded-xl p-3 text-left`}>
-                  <div className="flex justify-between"><span className="font-black">{hora}</span><span>{icono}</span></div>
-                  <div className="text-[11px] truncate mt-1 font-bold">{texto}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <button onClick={abrirNueva} className="btn-primary bg-emerald-600 hover:bg-emerald-700 flex items-center gap-2 w-fit">
+          <Plus size={20} />
+          Nueva Cita
+        </button>
       </div>
-      {modal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5">
-            <h3 className="font-black text-lg">🕒 {modal.hora} - {fechaSel}</h3>
-            <div className="space-y-2.5 mt-4">
-              <input placeholder="Nombre *" value={form.nombre} onChange={e=>setForm({...form, nombre:e.target.value})} className="w-full border-2 rounded-lg p-3"/>
-              <input placeholder="Celular *" value={form.celular} onChange={e=>setForm({...form, celular:e.target.value})} className="w-full border-2 rounded-lg p-3"/>
-              <input placeholder="Cédula" value={form.cedula} onChange={e=>setForm({...form, cedula:e.target.value})} className="w-full border-2 rounded-lg p-3"/>
-              <input placeholder="Motivo" value={form.motivo} onChange={e=>setForm({...form, motivo:e.target.value})} className="w-full border-2 rounded-lg p-3"/>
+
+      {/* Filtros */}
+      <div className="flex gap-2">
+        <button onClick={() => setFiltro('proximas')} className={`px-4 py-2 rounded-lg font-medium transition-colors ${filtro === 'proximas' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>Proximas</button>
+        <button onClick={() => setFiltro('hoy')} className={`px-4 py-2 rounded-lg font-medium transition-colors ${filtro === 'hoy' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>Hoy</button>
+        <button onClick={() => setFiltro('todas')} className={`px-4 py-2 rounded-lg font-medium transition-colors ${filtro === 'todas' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>Todas</button>
+      </div>
+
+      {/* Lista agrupada por dia */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+        </div>
+      ) : grupos.length > 0 ? (
+        <div className="space-y-6">
+          {grupos.map(g => (
+            <div key={g.dia}>
+              <h2 className="text-sm font-bold text-emerald-700 uppercase tracking-wide mb-2 flex items-center gap-2">
+                <Calendar size={16} />
+                {etiquetaDia(g.dia)}
+              </h2>
+              <div className="space-y-2">
+                {g.citas.map(c => (
+                  <div key={c.id} className="card hover:shadow-lg transition-shadow border-l-4 border-l-emerald-500 py-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 text-center bg-emerald-50 text-emerald-800 rounded-lg px-3 py-2 font-bold flex items-center gap-1">
+                        <Clock size={14} />
+                        {c.hora}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-gray-800 flex items-center gap-1">
+                            <User size={15} className="text-gray-400" />
+                            {c.nombre}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${estiloEstado(c.estado)}`}>
+                            {c.estado}
+                          </span>
+                        </div>
+                        {c.motivo && <p className="text-gray-600 text-sm mt-1">{c.motivo}</p>}
+                        {c.celular && c.celular !== '-' && (
+                          <p className="text-gray-500 text-sm mt-1 flex items-center gap-1">
+                            <Phone size={13} /> {c.celular}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button onClick={() => abrirEditar(c)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
+                          <Edit size={17} />
+                        </button>
+                        <button onClick={() => eliminar(c.id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="flex gap-2 mt-5">
-              <button onClick={()=>setModal(null)} className="flex-1 bg-gray-200 py-3 rounded-xl font-bold">Cerrar</button>
-              {isAdmin && modal.existente && <button onClick={liberarHora} className="flex-1 bg-orange-500 text-white py-3 rounded-xl font-bold">Liberar</button>}
-              {isAdmin && !modal.existente && <button onClick={bloquearHora} className="flex-1 bg-gray-800 text-white py-3 rounded-xl font-bold">Bloquear</button>}
-              <button onClick={guardarCita} className="flex-1 bg-emerald-600 text-white py-3 rounded-xl font-bold">Guardar</button>
-            </div>
-          </div>
+          ))}
+        </div>
+      ) : (
+        <div className="card text-center py-12">
+          <Calendar size={48} className="mx-auto text-gray-300 mb-4" />
+          <p className="text-gray-500">No hay citas {filtro === 'hoy' ? 'para hoy' : filtro === 'proximas' ? 'proximas' : 'registradas'}</p>
+          <button onClick={abrirNueva} className="text-emerald-600 hover:text-emerald-700 mt-2 inline-block">Agregar una cita</button>
         </div>
       )}
-      {showPin && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-xs text-center">
-            <h3 className="font-bold">🔒 PIN Admin</h3>
-            <input type="password" autoFocus value={pin} onChange={e=>setPin(e.target.value)} onKeyDown={e=>e.key==='Enter' && verificarPin()} className="w-full border-2 rounded-lg p-3 text-center text-lg mt-3"/>
-            <div className="flex gap-2 mt-4">
-              <button onClick={()=>setShowPin(false)} className="flex-1 bg-gray-200 py-2.5 rounded-xl font-bold">Cerrar</button>
-              <button onClick={verificarPin} className="flex-1 bg-gray-800 text-white py-2.5 rounded-xl font-bold">Entrar</button>
+
+      {/* Modal nueva / editar */}
+      {modal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 overflow-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 my-8">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-lg flex items-center gap-2">
+                <Calendar className="text-emerald-600" size={20} />
+                {modal.id ? 'Editar Cita' : 'Nueva Cita'}
+              </h3>
+              <button onClick={() => setModal(null)} className="p-1 hover:bg-gray-100 rounded-lg"><X size={22} /></button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Paciente *</label>
+                <input value={modal.nombre} onChange={e => setModal({ ...modal, nombre: e.target.value })} className="input-field" placeholder="Nombre del paciente" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Dia *</label>
+                  <input type="date" value={modal.fecha} onChange={e => setModal({ ...modal, fecha: e.target.value })} className="input-field" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Hora *</label>
+                  <select value={modal.hora} onChange={e => setModal({ ...modal, hora: e.target.value })} className="input-field">
+                    {HORARIOS.map(h => <option key={h} value={h}>{h}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tipo / Motivo</label>
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {TIPOS.map(t => (
+                    <button key={t} type="button" onClick={() => setModal({ ...modal, motivo: t })}
+                      className="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <input value={modal.motivo} onChange={e => setModal({ ...modal, motivo: e.target.value })} className="input-field" placeholder="Ej: Consulta, Control, Reclamar medicamento..." />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                <select value={modal.estado} onChange={e => setModal({ ...modal, estado: e.target.value })} className="input-field">
+                  {ESTADOS.map(e => <option key={e.v} value={e.v}>{e.v}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Celular</label>
+                <input value={modal.celular} onChange={e => setModal({ ...modal, celular: e.target.value })} className="input-field" placeholder="Opcional" />
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-5">
+              <button onClick={() => setModal(null)} className="btn-secondary flex-1">Cancelar</button>
+              <button onClick={guardar} disabled={guardando} className="btn-primary bg-emerald-600 hover:bg-emerald-700 flex-1 flex items-center justify-center gap-2">
+                <Save size={18} />
+                {guardando ? 'Guardando...' : 'Guardar'}
+              </button>
             </div>
           </div>
         </div>

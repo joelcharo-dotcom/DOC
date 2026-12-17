@@ -536,6 +536,84 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
           </div>
         );
 
+      case 'cita':
+        return (
+          <div className="print-content font-serif" style={{ fontSize: '12px', maxWidth: '800px', margin: '0 auto' }}>
+            {/* Encabezado */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', borderBottom: '2px solid #8B4513', paddingBottom: '10px', marginBottom: '15px' }}>
+              <div style={{ width: '100px', marginRight: '15px' }}>
+                <img src="/logoo.png" alt="FUNDAMUFA" style={{ width: '90px', height: 'auto' }} />
+              </div>
+              <div style={{ flex: 1, textAlign: 'center' }}>
+                <h1 style={{ fontSize: '16px', fontWeight: 'bold', color: '#8B0000', margin: '0 0 3px 0' }}>
+                  FUNDACION HUESPED MUJER Y FAMILIA
+                </h1>
+                <p style={{ fontSize: '13px', fontWeight: 'bold', margin: '2px 0' }}>JORGE CHARRASQUIEL RODRIGUEZ</p>
+                <p style={{ fontSize: '11px', margin: '2px 0' }}>Medico <span style={{ fontStyle: 'italic', color: '#4a4a4a' }}>Alternativo</span></p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Carrera 50 N.52-89 Avenida Palace Edificio Nutibara Express</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Oficina 722 - Septimo Piso</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Celular 313 666 74 79</p>
+                <p style={{ fontSize: '10px', margin: '2px 0' }}>Medellin - Colombia</p>
+              </div>
+              <div style={{ textAlign: 'right', minWidth: '80px' }}>
+                <p style={{ fontSize: '11px', margin: '0' }}>No.</p>
+                <p style={{ fontSize: '14px', fontWeight: 'bold', color: '#8B0000' }}>{getNumeroFormula()}</p>
+              </div>
+            </div>
+
+            <h2 style={{ textAlign: 'center', fontSize: '14px', fontWeight: 'bold', margin: '15px 0', textDecoration: 'underline' }}>
+              CITA
+            </h2>
+
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '15px', fontSize: '11px' }}>
+              <tbody>
+                <tr>
+                  <td style={{ border: '1px solid #999', padding: '8px' }} colSpan={2}>
+                    <strong>Paciente:</strong> {data.nombre}
+                  </td>
+                </tr>
+                <tr>
+                  <td style={{ border: '1px solid #999', padding: '8px', width: '50%' }}>
+                    <strong>Fecha:</strong> {formatDate(data.fecha)}
+                  </td>
+                  <td style={{ border: '1px solid #999', padding: '8px', width: '50%' }}>
+                    <strong>Hora:</strong> {data.hora}
+                  </td>
+                </tr>
+                <tr>
+                  <td style={{ border: '1px solid #999', padding: '8px' }}>
+                    <strong>Tipo:</strong> {data.motivo || '—'}
+                  </td>
+                  <td style={{ border: '1px solid #999', padding: '8px' }}>
+                    <strong>Estado:</strong> {data.estado?.toUpperCase()}
+                  </td>
+                </tr>
+                {data.celular && data.celular !== '-' && (
+                  <tr>
+                    <td style={{ border: '1px solid #999', padding: '8px' }} colSpan={2}>
+                      <strong>Celular:</strong> {data.celular}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            {/* Comentario / tratamiento */}
+            <div style={{ border: '1px solid #999', padding: '15px', marginBottom: '15px', minHeight: '150px' }}>
+              <p style={{ fontWeight: 'bold', marginBottom: '10px', borderBottom: '1px solid #ccc', paddingBottom: '5px' }}>
+                Comentario / Tratamiento:
+              </p>
+              <div style={{ whiteSpace: 'pre-wrap', fontSize: '12px', lineHeight: '1.6' }}>
+                {data.cedula || ''}
+              </div>
+            </div>
+
+            <div style={{ textAlign: 'right', fontSize: '10px', color: '#666' }}>
+              Impreso el: {formatDate(new Date())}
+            </div>
+          </div>
+        );
+
       default:
         return null;
     }
@@ -548,6 +626,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
       case 'factura': return 'Factura';
       case 'nota': return 'Nota';
       case 'carta': return 'Carta';
+      case 'cita': return 'Cita';
       default: return 'Documento';
     }
   };
@@ -559,6 +638,7 @@ export default function ImprimirModal({ tipo, data, onClose, soloVista = false }
       case 'factura': return 'from-emerald-500 to-emerald-600';
       case 'nota': return 'from-orange-500 to-orange-600';
       case 'carta': return 'from-blue-500 to-blue-600';
+      case 'cita': return 'from-emerald-500 to-emerald-600';
       default: return 'from-blue-500 to-blue-600';
     }
   };

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
-import { Calendar, Plus, Edit, Trash2, Clock, Phone, User, X, Save, MessageSquare } from 'lucide-react';
+import { Calendar, Plus, Edit, Trash2, Clock, Phone, User, X, Save, MessageSquare, Printer } from 'lucide-react';
+import ImprimirModal from './ImprimirModal';
 
 const HORARIOS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -51,6 +52,7 @@ export default function Citas() {
   const [guardando, setGuardando] = useState(false);
   const [abiertos, setAbiertos] = useState({});
   const [comentTexto, setComentTexto] = useState({});
+  const [imprimir, setImprimir] = useState(null);
 
   useEffect(() => { cargar(); }, []);
 
@@ -234,6 +236,9 @@ export default function Citas() {
                         )}
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
+                        <button onClick={() => setImprimir(c)} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Imprimir">
+                          <Printer size={17} />
+                        </button>
                         <button onClick={() => abrirEditar(c)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
                           <Edit size={17} />
                         </button>
@@ -327,6 +332,10 @@ export default function Citas() {
             </div>
           </div>
         </div>
+      )}
+
+      {imprimir && (
+        <ImprimirModal tipo="cita" data={imprimir} onClose={() => setImprimir(null)} />
       )}
     </div>
   );

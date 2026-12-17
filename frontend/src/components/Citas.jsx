@@ -113,12 +113,12 @@ export default function Citas() {
     }
   };
 
-  // Filtrar y ordenar
+  // Filtrar y ordenar (las mas nuevas primero)
   const hoy = hoyStr();
   let lista = [...citas];
   if (filtro === 'hoy') lista = lista.filter(c => diaDe(c.fecha) === hoy);
   else if (filtro === 'proximas') lista = lista.filter(c => diaDe(c.fecha) >= hoy);
-  lista.sort((a, b) => (diaDe(a.fecha) + (a.hora || '')).localeCompare(diaDe(b.fecha) + (b.hora || '')));
+  lista.sort((a, b) => (diaDe(b.fecha) + (b.hora || '')).localeCompare(diaDe(a.fecha) + (a.hora || '')));
 
   // Agrupar por dia
   const grupos = [];

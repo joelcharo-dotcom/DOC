@@ -39,8 +39,14 @@ function etiquetaDia(dateStr) {
   return txt.charAt(0).toUpperCase() + txt.slice(1);
 }
 
+// Las citas que pide el paciente por internet se guardan como "ocupada"; se muestran como "Pendiente"
+function normEstado(estado) {
+  if (!estado || estado === 'ocupada' || estado === 'bloqueada') return 'Pendiente';
+  return estado;
+}
+
 function estiloEstado(estado) {
-  const e = ESTADOS.find(x => x.v === estado);
+  const e = ESTADOS.find(x => x.v === normEstado(estado));
   return e ? `${e.bg} ${e.tx}` : 'bg-gray-100 text-gray-600';
 }
 
@@ -78,7 +84,7 @@ export default function Citas() {
     fecha: diaDe(c.fecha) || hoyStr(),
     hora: c.hora || '08:00',
     motivo: c.motivo || '',
-    estado: c.estado || 'Pendiente',
+    estado: normEstado(c.estado),
     celular: (c.celular && c.celular !== '-') ? c.celular : '',
     comentario: c.cedula || ''
   });
@@ -209,7 +215,7 @@ export default function Citas() {
                             {c.nombre}
                           </span>
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${estiloEstado(c.estado)}`}>
-                            {c.estado}
+                            {normEstado(c.estado)}
                           </span>
                         </div>
                         {c.motivo && <p className="text-gray-600 text-sm mt-1">{c.motivo}</p>}
@@ -236,7 +242,7 @@ export default function Citas() {
                         )}
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
-                        <button onClick={() => setImprimir(c)} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Imprimir">
+                        <button onClick={() => setImprimir({ ...c, estado: normEstado(c.estado) })} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Imprimir">
                           <Printer size={17} />
                         </button>
                         <button onClick={() => abrirEditar(c)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">

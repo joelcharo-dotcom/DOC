@@ -264,7 +264,8 @@ app.post('/api/citas-publicas', async (req, res) => {
   }
 });
 
-app.delete('/api/citas-publicas/:id', async (req, res) => {
+// Borrar una cita requiere haber iniciado sesion (antes cualquiera podia borrarla)
+app.delete('/api/citas-publicas/:id', auth, async (req, res) => {
   try {
     if (!prisma.cita) return res.status(500).json({ error: 'Citas no disponible' });
     await prisma.cita.delete({ where: { id: parseInt(req.params.id) } });

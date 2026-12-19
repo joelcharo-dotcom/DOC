@@ -1,11 +1,18 @@
 import { PrismaClient } from '@prisma/client';
+import jwt from 'jsonwebtoken';
 const prisma = new PrismaClient();
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Ver, cambiar o borrar citas aqui requiere haber iniciado sesion.
+  // (Los pacientes agendan por /api/citas-publicas, que sigue igual.)
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  try { jwt.verify(token, process.env.JWT_SECRET || 'fundamufa_secret_2026'); }
+  catch { return res.status(401).json({ error: 'Inicie sesion' }); }
 
   try {
     if (req.method === 'GET') {

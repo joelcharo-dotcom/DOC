@@ -699,5 +699,8 @@ app.delete('/api/cartas/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Error al eliminar carta: ' + e.message }); }
 });
 
+// Conexion solo de lectura para Claude (apagada si no existe MCP_TOKEN)
+require('./_mcp').register(app, prisma);
+
 app.get('/api/health', (req, res) => res.json({ ok: true, version: 'V20-SEGURIDAD' }));
 module.exports = app;

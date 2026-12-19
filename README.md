@@ -132,12 +132,9 @@ Abre https://doc-tau-one.vercel.app y verifica que todo funcione.
 
 ---
 
-## 🔐 Credenciales de Acceso
+## 🔐 Acceso
 
-```
-Usuario: admin     | Contraseña: admin123
-Usuario: jorge     | Contraseña: jorge123
-```
+Las contraseñas no se escriben aquí. Se guardan solo en Vercel (variables de entorno).
 
 ---
 
